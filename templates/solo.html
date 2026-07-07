@@ -23,7 +23,7 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             overflow-x: hidden;
         }
-        .screen { display: none; padding: 20px; max-width: 800px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+        .screen { display: none; padding: 20px; max-width: 900px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
         .screen.active { display: flex; }
 
         /* Game UI */
@@ -32,29 +32,30 @@
         .score { color: var(--accent-gold); font-weight: bold; font-size: 1.2rem; }
 
         /* Timeline Container */
-        .timeline-wrapper { display: flex; align-items: center; overflow-x: auto; padding: 20px 0; gap: 10px; min-height: 250px; }
+        .timeline-wrapper { display: flex; align-items: center; overflow-x: auto; padding: 20px 0; gap: 10px; min-height: 280px; }
 
         /* Card Styling */
         .a-card {
-            min-width: 130px;
-            height: 200px;
+            min-width: 150px;
+            height: 240px;
             background-color: var(--bg-card);
             border: 2px solid var(--border-color);
             border-radius: 12px;
             display: flex;
             flex-direction: column;
-            justify-content: center;
+            justify-content: flex-start;
             align-items: center;
-            text-align: center;
-            padding: 10px;
+            padding: 12px;
             position: relative;
             box-shadow: 0 8px 16px rgba(0,0,0,0.4);
             flex-shrink: 0;
+            overflow: hidden;
         }
-        .a-card.back { background: linear-gradient(135deg, #1a1a24 0%, #0b0b0e 100%); border-color: var(--accent-gold); }
-        .a-card .year { font-size: 1.8rem; font-weight: 900; color: var(--accent-gold); }
-        .a-card .info { font-size: 0.8rem; color: var(--text-muted); margin-top: 10px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-        .a-card .logo { font-size: 1.5rem; font-weight: bold; color: var(--text-main); }
+        .a-card.back { justify-content: center; background: linear-gradient(135deg, #1a1a24 0%, #0b0b0e 100%); border-color: var(--accent-gold); }
+        .a-card .year { font-size: 1.8rem; font-weight: 900; color: var(--accent-gold); margin-bottom: 10px; }
+        .a-card .info { font-size: 0.75rem; color: var(--text-muted); width: 100%; text-align: left; line-height: 1.4; }
+        .a-card .info strong { color: var(--text-main); }
+        .a-card .logo { font-size: 1.5rem; font-weight: bold; color: var(--text-main); text-align: center; }
 
         /* Insert Buttons */
         .insert-slot {
@@ -76,10 +77,21 @@
         .insert-slot:active { transform: scale(0.9); }
 
         /* Active Play Area */
-        .play-area { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 20px; flex-grow: 1; }
-        .countdown { font-size: 4rem; font-weight: bold; color: var(--accent-info); position: absolute; z-index: 10; text-shadow: 0 0 20px rgba(0,0,0,0.8); }
+        .play-area { display: flex; align-items: center; justify-content: center; margin-top: 20px; flex-grow: 1; gap: 30px; }
+        .guess-container { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; }
+        .countdown { font-size: 4rem; font-weight: bold; color: var(--accent-info); position: absolute; z-index: 10; text-shadow: 0 0 20px rgba(0,0,0,0.8); left: 50%; top: 50%; transform: translate(-50%, -50%); }
 
         .btn-custom { width: 100%; font-weight: 600; border-radius: 8px; padding: 12px; border: none; }
+
+        .form-control-dark {
+            background-color: #000;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            width: 100%;
+        }
+        .form-control-dark:focus { outline: none; border-color: var(--accent-info); }
     </style>
 </head>
 <body>
@@ -112,14 +124,23 @@
     <div class="timeline-wrapper" id="timeline">
         </div>
 
-    <div class="play-area">
+    <div class="play-area flex-column flex-md-row position-relative">
         <div id="countdown" class="countdown" style="display: none;">3</div>
+
         <div id="currentCard" class="a-card back">
             <div class="logo">ANGELO</div>
-            <div class="info mt-2">♪ QR Code Area ♪</div>
+            <div class="info mt-2 text-center">♪ QR Code Area ♪</div>
         </div>
-        <div id="statusMsg" class="mt-4 font-weight-bold text-center h5"></div>
+
+        <div class="guess-container">
+            <h6 class="text-muted mb-1">Bonus-Punkte (Optional)</h6>
+            <input type="number" id="guessYear" class="form-control-dark" placeholder="Jahr">
+            <input type="text" id="guessArtist" class="form-control-dark" placeholder="Interpret">
+            <input type="text" id="guessTitle" class="form-control-dark" placeholder="Song">
+            <input type="text" id="guessAlbum" class="form-control-dark" placeholder="Album">
+        </div>
     </div>
+    <div id="statusMsg" class="mt-4 font-weight-bold text-center h5"></div>
 </div>
 
 <div id="screen-gameover" class="screen">
@@ -130,7 +151,7 @@
 
     <div class="card mb-4" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
         <h5 class="mb-3">Highscore eintragen</h5>
-        <input type="text" id="playerName" class="form-control mb-3" placeholder="Dein Name" style="background: #000; color: #fff; border: 1px solid var(--border-color);">
+        <input type="text" id="playerName" class="form-control mb-3 form-control-dark" placeholder="Dein Name">
         <button id="btnSubmitScore" class="btn-custom" style="background: var(--accent-success); color: #fff;">Speichern</button>
     </div>
 
@@ -146,7 +167,37 @@
 </div>
 
 <script>
-    // Game State
+    // --- String Similarity (Levenshtein) ---
+    function getEditDistance(a, b) {
+        if (a.length === 0) return b.length;
+        if (b.length === 0) return a.length;
+        const matrix = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+        for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+        for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            for (let j = 1; j <= b.length; j++) {
+                if (a[i - 1] === b[j - 1]) matrix[i][j] = matrix[i - 1][j - 1];
+                else matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
+            }
+        }
+        return matrix[a.length][b.length];
+    }
+
+    function isFuzzyMatch(guess, actual, threshold = 0.80) {
+        if (!guess || !actual) return false;
+        const normG = guess.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normA = actual.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (normG === normA) return true;
+        if (normA.length === 0 || normG.length === 0) return false;
+
+        const dist = getEditDistance(normG, normA);
+        const maxLen = Math.max(normG.length, normA.length);
+        const similarity = (maxLen - dist) / maxLen;
+
+        return similarity >= threshold;
+    }
+
+    // --- Game State ---
     let allSongs = [];
     let deck = [];
     let placedCards = [];
@@ -173,7 +224,6 @@
             const res = await fetch('/api/songs');
             allSongs = await res.json();
 
-            // Verifiziere das Year-Feld
             if(allSongs.length > 0 && !allSongs[0].year) {
                 document.getElementById('menuError').innerText = "FATALER FEHLER: songs.csv enthält keine 'year' Spalte. Das Spiel kann nicht gestartet werden.";
                 return;
@@ -201,7 +251,6 @@
             return;
         }
 
-        // Filter and Shuffle Deck
         deck = allSongs.filter(s => selected.includes(s.edition) && s.year && !isNaN(parseInt(s.year)));
         deck.sort(() => Math.random() - 0.5);
 
@@ -210,8 +259,7 @@
             return;
         }
 
-        // Setup Game
-        placedCards = [deck.pop()]; // First card is placed automatically
+        placedCards = [deck.pop()];
         lives = 3;
         score = 0;
         updateHUD();
@@ -232,13 +280,17 @@
         isProcessing = false;
         currentSong = deck.pop();
 
-        // Reset UI
-        renderTimeline(false); // Render without insert slots first
+        // Reset Inputs
+        document.getElementById('guessYear').value = '';
+        document.getElementById('guessArtist').value = '';
+        document.getElementById('guessTitle').value = '';
+        document.getElementById('guessAlbum').value = '';
+
+        renderTimeline(false);
         currentCardUI.className = "a-card back";
-        currentCardUI.innerHTML = `<div class="logo">ANGELO</div><div class="info mt-2">♪ Bereitmachen ♪</div>`;
+        currentCardUI.innerHTML = `<div class="logo">ANGELO</div><div class="info mt-2 text-center">♪ Bereitmachen ♪</div>`;
         statusMsg.innerText = "";
 
-        // Countdown
         countdownUI.style.display = "block";
         for (let i = 3; i > 0; i--) {
             countdownUI.innerText = i;
@@ -246,7 +298,6 @@
         }
         countdownUI.style.display = "none";
 
-        // Fetch & Play Audio
         statusMsg.innerText = "Lade Audio...";
         statusMsg.style.color = "var(--accent-info)";
         try {
@@ -261,8 +312,8 @@
             audioPlayer = new Audio(data.audio_url);
             audioPlayer.play();
 
-            statusMsg.innerText = "Ordne die Karte ein!";
-            renderTimeline(true); // Show insert slots now
+            statusMsg.innerHTML = "Tippe deine Vermutungen ein<br>und ordne die Karte ein!";
+            renderTimeline(true);
         } catch(e) {
             statusMsg.innerText = "Song konnte nicht geladen werden. Überspringe...";
             statusMsg.style.color = "var(--accent-error)";
@@ -280,14 +331,17 @@
             el.className = 'a-card';
             el.innerHTML = `
                 <div class="year">${card.year}</div>
-                <div class="info text-center">${card.title || 'Unbekannt'}<br><small>${card.artist || ''}</small></div>
+                <div class="info">
+                    <strong>S:</strong> ${card.title || '?'}<br>
+                    <strong>I:</strong> ${card.artist || '?'}<br>
+                    <strong>A:</strong> ${card.Album || '?'}
+                </div>
             `;
             timeline.appendChild(el);
 
             if (showSlots) timeline.appendChild(createSlot(idx + 1));
         });
 
-        // Auto-scroll to center
         timeline.scrollLeft = (timeline.scrollWidth - timeline.clientWidth) / 2;
     }
 
@@ -309,37 +363,55 @@
         }
 
         const year = parseInt(currentSong.year);
-        let isValid = true;
+        let timelineValid = true;
 
+        // Timeline Check
         if (index > 0) {
-            if (year < parseInt(placedCards[index - 1].year)) isValid = false;
+            if (year < parseInt(placedCards[index - 1].year)) timelineValid = false;
         }
         if (index < placedCards.length) {
-            if (year > parseInt(placedCards[index].year)) isValid = false;
+            if (year > parseInt(placedCards[index].year)) timelineValid = false;
         }
+
+        // Bonus Check
+        let bonusPoints = 0;
+        const gYear = document.getElementById('guessYear').value;
+        const gArtist = document.getElementById('guessArtist').value;
+        const gTitle = document.getElementById('guessTitle').value;
+        const gAlbum = document.getElementById('guessAlbum').value;
+
+        if (gYear && parseInt(gYear) === year) bonusPoints++;
+        if (isFuzzyMatch(gArtist, currentSong.artist)) bonusPoints++;
+        if (isFuzzyMatch(gTitle, currentSong.title)) bonusPoints++;
+        if (isFuzzyMatch(gAlbum, currentSong.Album)) bonusPoints++;
 
         // Reveal Card
         currentCardUI.className = "a-card";
         currentCardUI.innerHTML = `
             <div class="year">${year}</div>
-            <div class="info text-center">${currentSong.title || 'Unbekannt'}<br><small>${currentSong.artist || ''}</small></div>
+            <div class="info">
+                <strong>S:</strong> ${currentSong.title || '?'}<br>
+                <strong>I:</strong> ${currentSong.artist || '?'}<br>
+                <strong>A:</strong> ${currentSong.Album || '?'}
+            </div>
         `;
 
-        if (isValid) {
-            statusMsg.innerText = "RICHTIG!";
-            statusMsg.style.color = "var(--accent-success)";
+        if (timelineValid) {
             placedCards.splice(index, 0, currentSong);
-            score++;
+            score += 1 + bonusPoints;
+            statusMsg.innerHTML = `Einordnung: <span style="color: var(--accent-success)">Richtig!</span> | Bonus: +${bonusPoints}`;
+            statusMsg.style.color = "var(--text-main)";
         } else {
-            statusMsg.innerText = "FALSCH!";
-            statusMsg.style.color = "var(--accent-error)";
             lives--;
+            score += bonusPoints;
+            statusMsg.innerHTML = `Einordnung: <span style="color: var(--accent-error)">Falsch! (-1 Leben)</span> | Bonus: +${bonusPoints}`;
+            statusMsg.style.color = "var(--text-main)";
         }
 
         updateHUD();
-        renderTimeline(false); // Re-render to show updated timeline without slots
+        renderTimeline(false);
 
-        setTimeout(nextTurn, 2500);
+        setTimeout(nextTurn, 3500); // Längerer Delay zum Lesen der Ergebnisse
     }
 
     // End Game & Highscore
