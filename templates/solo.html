@@ -23,7 +23,14 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             overflow-x: hidden;
         }
-        .screen { display: none; padding: 20px; max-width: 900px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+
+        /* Navbar Styles */
+        .navbar-custom { background-color: var(--bg-card); border-bottom: 1px solid var(--border-color); }
+        .navbar-custom .navbar-brand { color: var(--accent-gold); font-weight: 900; letter-spacing: 1px; }
+        .navbar-custom .nav-link { color: var(--text-main); }
+        .navbar-custom .nav-link.active { color: var(--accent-info); font-weight: bold; }
+
+        .screen { display: none; padding: 20px; max-width: 900px; margin: 0 auto; min-height: calc(100vh - 60px); flex-direction: column; }
         .screen.active { display: flex; }
 
         .hud { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
@@ -88,11 +95,32 @@
         }
         .form-control-dark:focus { outline: none; border-color: var(--accent-info); }
 
-        /* Star animation */
         .star-marker { color: var(--accent-gold); text-shadow: 0 0 5px rgba(255, 177, 66, 0.8); margin-left: 4px; }
     </style>
 </head>
 <body>
+
+<nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">ANGELO</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="/">Scanner</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active" href="/solo">Solo Game</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/settings">Settings</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
 
 <div id="screen-menu" class="screen active">
     <div class="text-center mb-5 mt-4">
@@ -105,10 +133,6 @@
         <div id="editionCheckboxes" class="mb-4"></div>
         <button id="btnStartGame" class="btn-custom" style="background: var(--accent-gold); color: #000;">Spiel Starten</button>
         <div id="menuError" class="text-danger mt-2 text-center small"></div>
-    </div>
-
-    <div class="mt-4 text-center">
-        <a href="/" class="text-muted">Zurück zum Scanner</a>
     </div>
 </div>
 
@@ -162,10 +186,8 @@
     <button onclick="location.reload()" class="btn-custom mt-4" style="background: var(--border-color); color: #fff;">Neues Spiel</button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // --- Algorithmen ---
-
-    // Fisher-Yates Shuffle O(n) - Behebt den V8 Sort-Bug
     function shuffleArray(array) {
         for (let i = array.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -202,7 +224,6 @@
         return similarity >= threshold;
     }
 
-    // --- State & DOM ---
     let allSongs = [];
     let deck = [];
     let placedCards = [];
@@ -245,11 +266,25 @@
         const selected = Array.from(document.querySelectorAll('.edition-cb:checked')).map(cb => cb.value);
         if (selected.length === 0) return;
 
-        deck = allSongs.filter(s => selected.includes(s.edition) && s.year && !isNaN(parseInt(s.year)));
-        shuffleArray(deck); // O(n) perfekter Zufall
+        let rawDeck = allSongs.filter(s => selected.includes(s.edition) && s.year && !isNaN(parseInt(s.year)));
+
+        let seen = new Set();
+        deck = [];
+
+        for (let song of rawDeck) {
+            let key = (song.title || "").toLowerCase().replace(/[^a-z0-9]/g, '') + "|" + (song.artist || "").toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (key === "|") key = song.code;
+
+            if (!seen.has(key)) {
+                seen.add(key);
+                deck.push(song);
+            }
+        }
+
+        shuffleArray(deck);
 
         if (deck.length < 2) {
-            document.getElementById('menuError').innerText = "Nicht genug Karten.";
+            document.getElementById('menuError').innerText = "Nicht genug einzigartige Karten.";
             return;
         }
 
@@ -261,7 +296,6 @@
         nextTurn();
     });
 
-    // Helper für API Call
     async function fetchAudioData(code, forceRedownload = false) {
         const res = await fetch('/api/play', {
             method: 'POST',
@@ -284,7 +318,6 @@
         isProcessing = false;
         currentSong = deck.pop();
 
-        // Reset
         document.getElementById('guessYear').value = '';
         document.getElementById('guessArtist').value = '';
         document.getElementById('guessTitle').value = '';
@@ -305,11 +338,10 @@
         statusMsg.innerText = "Lade Audio...";
         statusMsg.style.color = "var(--accent-info)";
 
-        // Audio Ladezyklus mit Self-Healing Fallback
         try {
             const data = await fetchAudioData(currentSong.code, false);
             audioPlayer = new Audio(data.audio_url);
-            await audioPlayer.play(); // Kann NS_ERROR_DOM_MEDIA_METADATA_ERR werfen
+            await audioPlayer.play();
         } catch(e) {
             console.warn("Dekodier-Fehler erkannt. Initiiere Re-Cache...", e);
             statusMsg.innerText = "Audiodatei defekt. Repariere (Re-Cache)...";
@@ -317,7 +349,6 @@
 
             try {
                 const data2 = await fetchAudioData(currentSong.code, true);
-                // Cache-Buster erzwingt ignorieren des defekten Browser-Caches
                 audioPlayer = new Audio(data2.audio_url + `?cb=${Date.now()}`);
                 await audioPlayer.play();
             } catch(e2) {
@@ -387,7 +418,6 @@
         const gTitle = document.getElementById('guessTitle').value;
         const gAlbum = document.getElementById('guessAlbum').value;
 
-        // Bools flaggen für persistente Sterne
         currentSong.bYear = (gYear && parseInt(gYear) === year);
         currentSong.bArtist = isFuzzyMatch(gArtist, currentSong.artist);
         currentSong.bTitle = isFuzzyMatch(gTitle, currentSong.title);

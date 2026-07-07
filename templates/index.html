@@ -21,19 +21,32 @@
         body {
             background-color: var(--bg-main);
             color: var(--text-main);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             margin: 0;
             padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Navbar Styles */
+        .navbar-custom { background-color: var(--bg-card); border-bottom: 1px solid var(--border-color); }
+        .navbar-custom .navbar-brand { color: var(--accent-gold); font-weight: 900; letter-spacing: 1px; }
+        .navbar-custom .nav-link { color: var(--text-main); }
+        .navbar-custom .nav-link.active { color: var(--accent-info); font-weight: bold; }
+
+        /* Zentrierungs-Wrapper für den Scanner */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
         }
 
         .app-container {
             width: 100%;
             max-width: 480px;
-            padding: 20px;
             text-align: center;
         }
 
@@ -125,22 +138,47 @@
 </head>
 <body>
 
-    <div class="app-container">
-        <h1 class="brand-header">Angelo</h1>
-
-        <div id="reader"></div>
-
-        <div id="status" class="status-box">
-            Initialisiere Kamera-System...
-        </div>
-
-        <div class="mt-4">
-            <button id="stopButton" class="btn btn-stop" style="display: none;">
-                Wiedergabe stoppen 🛑
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">ANGELO</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
             </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/">Scanner</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/solo">Solo Game</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/settings">Settings</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="app-container">
+            <h1 class="brand-header">Angelo</h1>
+
+            <div id="reader"></div>
+
+            <div id="status" class="status-box">
+                Initialisiere Kamera-System...
+            </div>
+
+            <div class="mt-4">
+                <button id="stopButton" class="btn btn-stop" style="display: none;">
+                    Wiedergabe stoppen 🛑
+                </button>
+            </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="/static/scanner.js"></script>
 </body>
