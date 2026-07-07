@@ -26,15 +26,12 @@
         .screen { display: none; padding: 20px; max-width: 900px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
         .screen.active { display: flex; }
 
-        /* Game UI */
         .hud { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
         .lives { color: var(--accent-error); font-weight: bold; font-size: 1.2rem; }
         .score { color: var(--accent-gold); font-weight: bold; font-size: 1.2rem; }
 
-        /* Timeline Container */
         .timeline-wrapper { display: flex; align-items: center; overflow-x: auto; padding: 20px 0; gap: 10px; min-height: 280px; }
 
-        /* Card Styling */
         .a-card {
             min-width: 150px;
             height: 240px;
@@ -57,7 +54,6 @@
         .a-card .info strong { color: var(--text-main); }
         .a-card .logo { font-size: 1.5rem; font-weight: bold; color: var(--text-main); text-align: center; }
 
-        /* Insert Buttons */
         .insert-slot {
             min-width: 40px;
             height: 40px;
@@ -76,7 +72,6 @@
         }
         .insert-slot:active { transform: scale(0.9); }
 
-        /* Active Play Area */
         .play-area { display: flex; align-items: center; justify-content: center; margin-top: 20px; flex-grow: 1; gap: 30px; }
         .guess-container { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; }
         .countdown { font-size: 4rem; font-weight: bold; color: var(--accent-info); position: absolute; z-index: 10; text-shadow: 0 0 20px rgba(0,0,0,0.8); left: 50%; top: 50%; transform: translate(-50%, -50%); }
@@ -92,6 +87,9 @@
             width: 100%;
         }
         .form-control-dark:focus { outline: none; border-color: var(--accent-info); }
+
+        /* Star animation */
+        .star-marker { color: var(--accent-gold); text-shadow: 0 0 5px rgba(255, 177, 66, 0.8); margin-left: 4px; }
     </style>
 </head>
 <body>
@@ -104,8 +102,7 @@
 
     <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
         <h4 class="mb-3">Editionen wählen</h4>
-        <div id="editionCheckboxes" class="mb-4">
-            </div>
+        <div id="editionCheckboxes" class="mb-4"></div>
         <button id="btnStartGame" class="btn-custom" style="background: var(--accent-gold); color: #000;">Spiel Starten</button>
         <div id="menuError" class="text-danger mt-2 text-center small"></div>
     </div>
@@ -121,15 +118,14 @@
         <div class="score">Punkte: <span id="uiScore">0</span> ⭐</div>
     </div>
 
-    <div class="timeline-wrapper" id="timeline">
-        </div>
+    <div class="timeline-wrapper" id="timeline"></div>
 
     <div class="play-area flex-column flex-md-row position-relative">
         <div id="countdown" class="countdown" style="display: none;">3</div>
 
         <div id="currentCard" class="a-card back">
             <div class="logo">ANGELO</div>
-            <div class="info mt-2 text-center">♪ QR Code Area ♪</div>
+            <div class="info mt-2 text-center">♪ Bereitmachen ♪</div>
         </div>
 
         <div class="guess-container">
@@ -167,7 +163,16 @@
 </div>
 
 <script>
-    // --- String Similarity (Levenshtein) ---
+    // --- Algorithmen ---
+
+    // Fisher-Yates Shuffle O(n) - Behebt den V8 Sort-Bug
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
     function getEditDistance(a, b) {
         if (a.length === 0) return b.length;
         if (b.length === 0) return a.length;
@@ -197,7 +202,7 @@
         return similarity >= threshold;
     }
 
-    // --- Game State ---
+    // --- State & DOM ---
     let allSongs = [];
     let deck = [];
     let placedCards = [];
@@ -207,7 +212,6 @@
     let audioPlayer = null;
     let isProcessing = false;
 
-    // DOM Elements
     const sMenu = document.getElementById('screen-menu');
     const sGame = document.getElementById('screen-game');
     const sGameOver = document.getElementById('screen-gameover');
@@ -218,16 +222,10 @@
     const statusMsg = document.getElementById('statusMsg');
     const countdownUI = document.getElementById('countdown');
 
-    // Init
     async function init() {
         try {
             const res = await fetch('/api/songs');
             allSongs = await res.json();
-
-            if(allSongs.length > 0 && !allSongs[0].year) {
-                document.getElementById('menuError').innerText = "FATALER FEHLER: songs.csv enthält keine 'year' Spalte. Das Spiel kann nicht gestartet werden.";
-                return;
-            }
 
             const editions = [...new Set(allSongs.map(s => s.edition))].filter(Boolean).sort();
             const container = document.getElementById('editionCheckboxes');
@@ -243,19 +241,15 @@
         }
     }
 
-    // Start Game
     document.getElementById('btnStartGame').addEventListener('click', () => {
         const selected = Array.from(document.querySelectorAll('.edition-cb:checked')).map(cb => cb.value);
-        if (selected.length === 0) {
-            document.getElementById('menuError').innerText = "Bitte mindestens eine Edition wählen.";
-            return;
-        }
+        if (selected.length === 0) return;
 
         deck = allSongs.filter(s => selected.includes(s.edition) && s.year && !isNaN(parseInt(s.year)));
-        deck.sort(() => Math.random() - 0.5);
+        shuffleArray(deck); // O(n) perfekter Zufall
 
         if (deck.length < 2) {
-            document.getElementById('menuError').innerText = "Nicht genug Karten in den gewählten Editionen.";
+            document.getElementById('menuError').innerText = "Nicht genug Karten.";
             return;
         }
 
@@ -267,7 +261,17 @@
         nextTurn();
     });
 
-    // Game Loop
+    // Helper für API Call
+    async function fetchAudioData(code, forceRedownload = false) {
+        const res = await fetch('/api/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: code, force_redownload: forceRedownload })
+        });
+        if (!res.ok) throw new Error("API Fehler");
+        return await res.json();
+    }
+
     async function nextTurn() {
         if (lives <= 0) return endGame();
         if (deck.length === 0) {
@@ -280,7 +284,7 @@
         isProcessing = false;
         currentSong = deck.pop();
 
-        // Reset Inputs
+        // Reset
         document.getElementById('guessYear').value = '';
         document.getElementById('guessArtist').value = '';
         document.getElementById('guessTitle').value = '';
@@ -300,25 +304,33 @@
 
         statusMsg.innerText = "Lade Audio...";
         statusMsg.style.color = "var(--accent-info)";
+
+        // Audio Ladezyklus mit Self-Healing Fallback
         try {
-            const res = await fetch('/api/play', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code: currentSong.code })
-            });
-            if (!res.ok) throw new Error("Audio Fehler");
-            const data = await res.json();
-
+            const data = await fetchAudioData(currentSong.code, false);
             audioPlayer = new Audio(data.audio_url);
-            audioPlayer.play();
-
-            statusMsg.innerHTML = "Tippe deine Vermutungen ein<br>und ordne die Karte ein!";
-            renderTimeline(true);
+            await audioPlayer.play(); // Kann NS_ERROR_DOM_MEDIA_METADATA_ERR werfen
         } catch(e) {
-            statusMsg.innerText = "Song konnte nicht geladen werden. Überspringe...";
-            statusMsg.style.color = "var(--accent-error)";
-            setTimeout(nextTurn, 2000);
+            console.warn("Dekodier-Fehler erkannt. Initiiere Re-Cache...", e);
+            statusMsg.innerText = "Audiodatei defekt. Repariere (Re-Cache)...";
+            statusMsg.style.color = "var(--accent-gold)";
+
+            try {
+                const data2 = await fetchAudioData(currentSong.code, true);
+                // Cache-Buster erzwingt ignorieren des defekten Browser-Caches
+                audioPlayer = new Audio(data2.audio_url + `?cb=${Date.now()}`);
+                await audioPlayer.play();
+            } catch(e2) {
+                console.error("Reparatur fehlgeschlagen", e2);
+                statusMsg.innerText = "Reparatur fehlgeschlagen. Überspringe...";
+                statusMsg.style.color = "var(--accent-error)";
+                setTimeout(nextTurn, 2000);
+                return;
+            }
         }
+
+        statusMsg.innerHTML = "Tippe deine Vermutungen ein<br>und ordne die Karte ein!";
+        renderTimeline(true);
     }
 
     function renderTimeline(showSlots) {
@@ -329,16 +341,18 @@
         placedCards.forEach((card, idx) => {
             const el = document.createElement('div');
             el.className = 'a-card';
+
+            const star = '<span class="star-marker">⭐</span>';
+
             el.innerHTML = `
-                <div class="year">${card.year}</div>
+                <div class="year">${card.year}${card.bYear ? star : ''}</div>
                 <div class="info">
-                    <strong>S:</strong> ${card.title || '?'}<br>
-                    <strong>I:</strong> ${card.artist || '?'}<br>
-                    <strong>A:</strong> ${card.Album || '?'}
+                    <strong>S:</strong> ${card.title || '?'}${card.bTitle ? star : ''}<br>
+                    <strong>I:</strong> ${card.artist || '?'}${card.bArtist ? star : ''}<br>
+                    <strong>A:</strong> ${card.Album || '?'}${card.bAlbum ? star : ''}
                 </div>
             `;
             timeline.appendChild(el);
-
             if (showSlots) timeline.appendChild(createSlot(idx + 1));
         });
 
@@ -365,34 +379,30 @@
         const year = parseInt(currentSong.year);
         let timelineValid = true;
 
-        // Timeline Check
-        if (index > 0) {
-            if (year < parseInt(placedCards[index - 1].year)) timelineValid = false;
-        }
-        if (index < placedCards.length) {
-            if (year > parseInt(placedCards[index].year)) timelineValid = false;
-        }
+        if (index > 0 && year < parseInt(placedCards[index - 1].year)) timelineValid = false;
+        if (index < placedCards.length && year > parseInt(placedCards[index].year)) timelineValid = false;
 
-        // Bonus Check
-        let bonusPoints = 0;
         const gYear = document.getElementById('guessYear').value;
         const gArtist = document.getElementById('guessArtist').value;
         const gTitle = document.getElementById('guessTitle').value;
         const gAlbum = document.getElementById('guessAlbum').value;
 
-        if (gYear && parseInt(gYear) === year) bonusPoints++;
-        if (isFuzzyMatch(gArtist, currentSong.artist)) bonusPoints++;
-        if (isFuzzyMatch(gTitle, currentSong.title)) bonusPoints++;
-        if (isFuzzyMatch(gAlbum, currentSong.Album)) bonusPoints++;
+        // Bools flaggen für persistente Sterne
+        currentSong.bYear = (gYear && parseInt(gYear) === year);
+        currentSong.bArtist = isFuzzyMatch(gArtist, currentSong.artist);
+        currentSong.bTitle = isFuzzyMatch(gTitle, currentSong.title);
+        currentSong.bAlbum = isFuzzyMatch(gAlbum, currentSong.Album);
 
-        // Reveal Card
+        let bonusPoints = (currentSong.bYear ? 1 : 0) + (currentSong.bArtist ? 1 : 0) + (currentSong.bTitle ? 1 : 0) + (currentSong.bAlbum ? 1 : 0);
+
+        const star = '<span class="star-marker">⭐</span>';
         currentCardUI.className = "a-card";
         currentCardUI.innerHTML = `
-            <div class="year">${year}</div>
+            <div class="year">${year}${currentSong.bYear ? star : ''}</div>
             <div class="info">
-                <strong>S:</strong> ${currentSong.title || '?'}<br>
-                <strong>I:</strong> ${currentSong.artist || '?'}<br>
-                <strong>A:</strong> ${currentSong.Album || '?'}
+                <strong>S:</strong> ${currentSong.title || '?'}${currentSong.bTitle ? star : ''}<br>
+                <strong>I:</strong> ${currentSong.artist || '?'}${currentSong.bArtist ? star : ''}<br>
+                <strong>A:</strong> ${currentSong.Album || '?'}${currentSong.bAlbum ? star : ''}
             </div>
         `;
 
@@ -410,11 +420,9 @@
 
         updateHUD();
         renderTimeline(false);
-
-        setTimeout(nextTurn, 3500); // Längerer Delay zum Lesen der Ergebnisse
+        setTimeout(nextTurn, 3500);
     }
 
-    // End Game & Highscore
     async function endGame() {
         if (audioPlayer) audioPlayer.pause();
         document.getElementById('finalScore').innerText = score;
@@ -450,7 +458,6 @@
         });
     }
 
-    // Utils
     function updateHUD() {
         uiLives.innerText = lives;
         uiScore.innerText = score;

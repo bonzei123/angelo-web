@@ -10,14 +10,14 @@ from pydantic import BaseModel
 
 AUDIO_CACHE_DIR = "audio_cache"
 CSV_FILE_PATH = "songs.csv"
-HIGHSCORE_FILE = "highscores.csv"
+# Highscores werden in den gemounteten Ordner gelegt für 100% Persistenz
+HIGHSCORE_FILE = "audio_cache/highscores.csv"
 SUPPORTED_EXTENSIONS = [".mp3", ".m4a", ".webm", ".ogg", ".wav"]
 
-# State Management für den Cache-Prozess
 cache_task = None
 stop_event = asyncio.Event()
 cache_state = {
-    "status": "idle",  # idle, running, stopped, finished
+    "status": "idle",
     "total": 0,
     "current": 0,
     "song": "",
@@ -39,9 +39,9 @@ for directory in [AUDIO_CACHE_DIR, "static", "templates"]:
         os.makedirs(directory)
 
 
-# --- Pydantic Models ---
 class PlayRequest(BaseModel):
     code: str
+    force_redownload: bool = False  # <-- Neues Flag für defekte Files
 
 
 class CacheRequest(BaseModel):
@@ -68,21 +68,17 @@ class Highscore(BaseModel):
     score: int
 
 
-# --- Helper Functions ---
 def force_yt_music(link_or_id: str) -> str:
     if not link_or_id.startswith("http"):
         return f"https://music.youtube.com/watch?v={link_or_id}"
-
     parsed = urllib.parse.urlparse(link_or_id)
     if "youtu.be" in parsed.netloc:
         video_id = parsed.path.lstrip('/')
         return f"https://music.youtube.com/watch?v={video_id}"
-
     if "youtube.com" in parsed.netloc:
         query = urllib.parse.parse_qs(parsed.query)
         if "v" in query:
             return f"https://music.youtube.com/watch?v={query['v'][0]}"
-
     return link_or_id
 
 
@@ -131,7 +127,6 @@ async def download_audio(link: str, edition: str, code: str) -> str:
     return f"/audio/{edition}/{os.path.basename(downloaded_filepath)}"
 
 
-# --- Cache Task Logic ---
 async def cache_worker(force_overwrite: bool):
     global cache_state
     stop_event.clear()
@@ -187,10 +182,8 @@ async def cache_worker(force_overwrite: bool):
     cache_state["status"] = "finished"
 
 
-# --- API Endpoints ---
 @app.get("/api/songs")
 def get_all_songs():
-    """Liest die CSV-Datei aus und gibt sie als JSON zurück."""
     if not os.path.exists(CSV_FILE_PATH):
         return []
     with open(CSV_FILE_PATH, mode='r', encoding='utf-8') as f:
@@ -199,7 +192,6 @@ def get_all_songs():
 
 @app.post("/api/songs/bulk")
 def update_all_songs(payload: BulkSongUpdate):
-    """Speichert die gesamte Song-Liste atomar in die CSV-Datei."""
     temp_file = CSV_FILE_PATH + ".tmp"
     try:
         with open(temp_file, mode='w', encoding='utf-8', newline='') as f:
@@ -269,10 +261,19 @@ async def play_audio(request: PlayRequest):
     if not metadata: raise HTTPException(status_code=404, detail="Code nicht gefunden.")
 
     edition, link = metadata.get("edition"), metadata.get("YouTube")
-    local_url = check_local_file(edition, request.code)
 
+    # NEU: Fehlerhafte Cache-Datei löschen, falls Reparatur gefordert
+    if request.force_redownload:
+        existing_file = check_local_file(edition, request.code)
+        if existing_file:
+            abs_path = existing_file.replace("/audio/", f"{AUDIO_CACHE_DIR}/")
+            if os.path.exists(abs_path):
+                os.remove(abs_path)
+
+    local_url = check_local_file(edition, request.code)
     if local_url:
         return {"success": True, "audio_url": local_url, "source": "local"}
+
     if not link:
         raise HTTPException(status_code=400, detail="Kein Link vorhanden.")
 
