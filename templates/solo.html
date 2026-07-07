@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Angelo - Solo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0b0b0e;
+            --bg-card: #13131a;
+            --border-color: #22222f;
+            --text-main: #f8f9fa;
+            --text-muted: #a4a4b5;
+            --accent-gold: #ffb142;
+            --accent-success: #10ac84;
+            --accent-error: #ee5253;
+            --accent-info: #0abde3;
+        }
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+        .screen { display: none; padding: 20px; max-width: 800px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+        .screen.active { display: flex; }
+
+        /* Game UI */
+        .hud { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
+        .lives { color: var(--accent-error); font-weight: bold; font-size: 1.2rem; }
+        .score { color: var(--accent-gold); font-weight: bold; font-size: 1.2rem; }
+
+        /* Timeline Container */
+        .timeline-wrapper { display: flex; align-items: center; overflow-x: auto; padding: 20px 0; gap: 10px; min-height: 250px; }
+
+        /* Card Styling */
+        .a-card {
+            min-width: 130px;
+            height: 200px;
+            background-color: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 10px;
+            position: relative;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+            flex-shrink: 0;
+        }
+        .a-card.back { background: linear-gradient(135deg, #1a1a24 0%, #0b0b0e 100%); border-color: var(--accent-gold); }
+        .a-card .year { font-size: 1.8rem; font-weight: 900; color: var(--accent-gold); }
+        .a-card .info { font-size: 0.8rem; color: var(--text-muted); margin-top: 10px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+        .a-card .logo { font-size: 1.5rem; font-weight: bold; color: var(--text-main); }
+
+        /* Insert Buttons */
+        .insert-slot {
+            min-width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--accent-info);
+            color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 4px 8px rgba(10, 189, 227, 0.4);
+            transition: transform 0.2s;
+        }
+        .insert-slot:active { transform: scale(0.9); }
+
+        /* Active Play Area */
+        .play-area { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 20px; flex-grow: 1; }
+        .countdown { font-size: 4rem; font-weight: bold; color: var(--accent-info); position: absolute; z-index: 10; text-shadow: 0 0 20px rgba(0,0,0,0.8); }
+
+        .btn-custom { width: 100%; font-weight: 600; border-radius: 8px; padding: 12px; border: none; }
+    </style>
+</head>
+<body>
+
+<div id="screen-menu" class="screen active">
+    <div class="text-center mb-5 mt-4">
+        <h1 style="color: var(--accent-gold); font-weight: 900;">ANGELO SOLO</h1>
+        <p class="text-muted">Das chronologische Musik-Quiz</p>
+    </div>
+
+    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
+        <h4 class="mb-3">Editionen wählen</h4>
+        <div id="editionCheckboxes" class="mb-4">
+            </div>
+        <button id="btnStartGame" class="btn-custom" style="background: var(--accent-gold); color: #000;">Spiel Starten</button>
+        <div id="menuError" class="text-danger mt-2 text-center small"></div>
+    </div>
+
+    <div class="mt-4 text-center">
+        <a href="/" class="text-muted">Zurück zum Scanner</a>
+    </div>
+</div>
+
+<div id="screen-game" class="screen">
+    <div class="hud">
+        <div class="lives">Leben: <span id="uiLives">3</span> ❤️</div>
+        <div class="score">Punkte: <span id="uiScore">0</span> ⭐</div>
+    </div>
+
+    <div class="timeline-wrapper" id="timeline">
+        </div>
+
+    <div class="play-area">
+        <div id="countdown" class="countdown" style="display: none;">3</div>
+        <div id="currentCard" class="a-card back">
+            <div class="logo">ANGELO</div>
+            <div class="info mt-2">♪ QR Code Area ♪</div>
+        </div>
+        <div id="statusMsg" class="mt-4 font-weight-bold text-center h5"></div>
+    </div>
+</div>
+
+<div id="screen-gameover" class="screen">
+    <div class="text-center mt-5 mb-4">
+        <h1 style="color: var(--accent-error); font-weight: 900;">GAME OVER</h1>
+        <h3 class="mt-3">Punkte: <span id="finalScore" style="color: var(--accent-gold);">0</span></h3>
+    </div>
+
+    <div class="card mb-4" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
+        <h5 class="mb-3">Highscore eintragen</h5>
+        <input type="text" id="playerName" class="form-control mb-3" placeholder="Dein Name" style="background: #000; color: #fff; border: 1px solid var(--border-color);">
+        <button id="btnSubmitScore" class="btn-custom" style="background: var(--accent-success); color: #fff;">Speichern</button>
+    </div>
+
+    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 12px;">
+        <h5 class="mb-3">Top 10</h5>
+        <table class="table table-dark table-borderless table-sm">
+            <thead><tr><th>Name</th><th class="text-end">Punkte</th></tr></thead>
+            <tbody id="highscoreTable"></tbody>
+        </table>
+    </div>
+
+    <button onclick="location.reload()" class="btn-custom mt-4" style="background: var(--border-color); color: #fff;">Neues Spiel</button>
+</div>
+
+<script>
+    // Game State
+    let allSongs = [];
+    let deck = [];
+    let placedCards = [];
+    let currentSong = null;
+    let lives = 3;
+    let score = 0;
+    let audioPlayer = null;
+    let isProcessing = false;
+
+    // DOM Elements
+    const sMenu = document.getElementById('screen-menu');
+    const sGame = document.getElementById('screen-game');
+    const sGameOver = document.getElementById('screen-gameover');
+    const uiLives = document.getElementById('uiLives');
+    const uiScore = document.getElementById('uiScore');
+    const timeline = document.getElementById('timeline');
+    const currentCardUI = document.getElementById('currentCard');
+    const statusMsg = document.getElementById('statusMsg');
+    const countdownUI = document.getElementById('countdown');
+
+    // Init
+    async function init() {
+        try {
+            const res = await fetch('/api/songs');
+            allSongs = await res.json();
+
+            // Verifiziere das Year-Feld
+            if(allSongs.length > 0 && !allSongs[0].year) {
+                document.getElementById('menuError').innerText = "FATALER FEHLER: songs.csv enthält keine 'year' Spalte. Das Spiel kann nicht gestartet werden.";
+                return;
+            }
+
+            const editions = [...new Set(allSongs.map(s => s.edition))].filter(Boolean).sort();
+            const container = document.getElementById('editionCheckboxes');
+            editions.forEach(ed => {
+                container.innerHTML += `
+                    <div class="form-check mb-2">
+                        <input class="form-check-input edition-cb" type="checkbox" value="${ed}" id="cb_${ed}" checked>
+                        <label class="form-check-label" for="cb_${ed}">${ed}</label>
+                    </div>`;
+            });
+        } catch (e) {
+            document.getElementById('menuError').innerText = "Fehler beim Laden der Datenbank.";
+        }
+    }
+
+    // Start Game
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+        const selected = Array.from(document.querySelectorAll('.edition-cb:checked')).map(cb => cb.value);
+        if (selected.length === 0) {
+            document.getElementById('menuError').innerText = "Bitte mindestens eine Edition wählen.";
+            return;
+        }
+
+        // Filter and Shuffle Deck
+        deck = allSongs.filter(s => selected.includes(s.edition) && s.year && !isNaN(parseInt(s.year)));
+        deck.sort(() => Math.random() - 0.5);
+
+        if (deck.length < 2) {
+            document.getElementById('menuError').innerText = "Nicht genug Karten in den gewählten Editionen.";
+            return;
+        }
+
+        // Setup Game
+        placedCards = [deck.pop()]; // First card is placed automatically
+        lives = 3;
+        score = 0;
+        updateHUD();
+        switchScreen(sGame);
+        nextTurn();
+    });
+
+    // Game Loop
+    async function nextTurn() {
+        if (lives <= 0) return endGame();
+        if (deck.length === 0) {
+            statusMsg.innerText = "Alle Karten gespielt!";
+            statusMsg.style.color = "var(--accent-success)";
+            setTimeout(endGame, 2000);
+            return;
+        }
+
+        isProcessing = false;
+        currentSong = deck.pop();
+
+        // Reset UI
+        renderTimeline(false); // Render without insert slots first
+        currentCardUI.className = "a-card back";
+        currentCardUI.innerHTML = `<div class="logo">ANGELO</div><div class="info mt-2">♪ Bereitmachen ♪</div>`;
+        statusMsg.innerText = "";
+
+        // Countdown
+        countdownUI.style.display = "block";
+        for (let i = 3; i > 0; i--) {
+            countdownUI.innerText = i;
+            await new Promise(r => setTimeout(r, 1000));
+        }
+        countdownUI.style.display = "none";
+
+        // Fetch & Play Audio
+        statusMsg.innerText = "Lade Audio...";
+        statusMsg.style.color = "var(--accent-info)";
+        try {
+            const res = await fetch('/api/play', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: currentSong.code })
+            });
+            if (!res.ok) throw new Error("Audio Fehler");
+            const data = await res.json();
+
+            audioPlayer = new Audio(data.audio_url);
+            audioPlayer.play();
+
+            statusMsg.innerText = "Ordne die Karte ein!";
+            renderTimeline(true); // Show insert slots now
+        } catch(e) {
+            statusMsg.innerText = "Song konnte nicht geladen werden. Überspringe...";
+            statusMsg.style.color = "var(--accent-error)";
+            setTimeout(nextTurn, 2000);
+        }
+    }
+
+    function renderTimeline(showSlots) {
+        timeline.innerHTML = '';
+
+        if (showSlots) timeline.appendChild(createSlot(0));
+
+        placedCards.forEach((card, idx) => {
+            const el = document.createElement('div');
+            el.className = 'a-card';
+            el.innerHTML = `
+                <div class="year">${card.year}</div>
+                <div class="info text-center">${card.title || 'Unbekannt'}<br><small>${card.artist || ''}</small></div>
+            `;
+            timeline.appendChild(el);
+
+            if (showSlots) timeline.appendChild(createSlot(idx + 1));
+        });
+
+        // Auto-scroll to center
+        timeline.scrollLeft = (timeline.scrollWidth - timeline.clientWidth) / 2;
+    }
+
+    function createSlot(index) {
+        const btn = document.createElement('div');
+        btn.className = 'insert-slot';
+        btn.innerText = '+';
+        btn.onclick = () => handleInsert(index);
+        return btn;
+    }
+
+    async function handleInsert(index) {
+        if (isProcessing) return;
+        isProcessing = true;
+
+        if (audioPlayer) {
+            audioPlayer.pause();
+            audioPlayer = null;
+        }
+
+        const year = parseInt(currentSong.year);
+        let isValid = true;
+
+        if (index > 0) {
+            if (year < parseInt(placedCards[index - 1].year)) isValid = false;
+        }
+        if (index < placedCards.length) {
+            if (year > parseInt(placedCards[index].year)) isValid = false;
+        }
+
+        // Reveal Card
+        currentCardUI.className = "a-card";
+        currentCardUI.innerHTML = `
+            <div class="year">${year}</div>
+            <div class="info text-center">${currentSong.title || 'Unbekannt'}<br><small>${currentSong.artist || ''}</small></div>
+        `;
+
+        if (isValid) {
+            statusMsg.innerText = "RICHTIG!";
+            statusMsg.style.color = "var(--accent-success)";
+            placedCards.splice(index, 0, currentSong);
+            score++;
+        } else {
+            statusMsg.innerText = "FALSCH!";
+            statusMsg.style.color = "var(--accent-error)";
+            lives--;
+        }
+
+        updateHUD();
+        renderTimeline(false); // Re-render to show updated timeline without slots
+
+        setTimeout(nextTurn, 2500);
+    }
+
+    // End Game & Highscore
+    async function endGame() {
+        if (audioPlayer) audioPlayer.pause();
+        document.getElementById('finalScore').innerText = score;
+        switchScreen(sGameOver);
+        loadHighscores();
+    }
+
+    document.getElementById('btnSubmitScore').addEventListener('click', async () => {
+        const name = document.getElementById('playerName').value.trim();
+        if (!name) return;
+
+        const btn = document.getElementById('btnSubmitScore');
+        btn.disabled = true;
+        btn.innerText = "Speichere...";
+
+        await fetch('/api/solo/highscore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, score: score })
+        });
+
+        btn.innerText = "Gespeichert!";
+        loadHighscores();
+    });
+
+    async function loadHighscores() {
+        const res = await fetch('/api/solo/highscores');
+        const scores = await res.json();
+        const tbody = document.getElementById('highscoreTable');
+        tbody.innerHTML = '';
+        scores.forEach((s, i) => {
+            tbody.innerHTML += `<tr><td>${i+1}. ${s.name}</td><td class="text-end" style="color: var(--accent-gold);">${s.score}</td></tr>`;
+        });
+    }
+
+    // Utils
+    function updateHUD() {
+        uiLives.innerText = lives;
+        uiScore.innerText = score;
+    }
+
+    function switchScreen(screenEl) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        screenEl.classList.add('active');
+    }
+
+    init();
+</script>
+</body>
+</html>

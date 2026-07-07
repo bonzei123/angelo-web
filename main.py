@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 AUDIO_CACHE_DIR = "audio_cache"
 CSV_FILE_PATH = "songs.csv"
+HIGHSCORE_FILE = "highscores.csv"
 SUPPORTED_EXTENSIONS = [".mp3", ".m4a", ".webm", ".ogg", ".wav"]
 
 # State Management für den Cache-Prozess
@@ -48,13 +49,23 @@ class CacheRequest(BaseModel):
 
 
 class SongItem(BaseModel):
-    code: str
-    edition: str
+    title: str
+    artist: str
+    year: str
+    Album: str
     YouTube: str
+    code: str
+    image: str
+    edition: str
 
 
 class BulkSongUpdate(BaseModel):
     songs: list[SongItem]
+
+
+class Highscore(BaseModel):
+    name: str
+    score: int
 
 
 # --- Helper Functions ---
@@ -97,7 +108,7 @@ def check_local_file(edition: str, code: str) -> str:
 
 
 async def download_audio(link: str, edition: str, code: str) -> str:
-    import yt_dlp  # Lokaler Import zur sauberen Kapselung
+    import yt_dlp
     music_link = force_yt_music(link)
     edition_dir = os.path.join(AUDIO_CACHE_DIR, edition)
     if not os.path.exists(edition_dir): os.makedirs(edition_dir)
@@ -177,7 +188,6 @@ async def cache_worker(force_overwrite: bool):
 
 
 # --- API Endpoints ---
-
 @app.get("/api/songs")
 def get_all_songs():
     """Liest die CSV-Datei aus und gibt sie als JSON zurück."""
@@ -193,12 +203,12 @@ def update_all_songs(payload: BulkSongUpdate):
     temp_file = CSV_FILE_PATH + ".tmp"
     try:
         with open(temp_file, mode='w', encoding='utf-8', newline='') as f:
-            writer = csv.DictWriter(f, fieldnames=["code", "edition", "YouTube"])
+            fieldnames = ["title", "artist", "year", "Album", "YouTube", "code", "image", "edition"]
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
             for song in payload.songs:
                 writer.writerow(song.model_dump())
 
-        # Atomic Write: Verhindert Datenkorruption bei Absturz
         os.replace(temp_file, CSV_FILE_PATH)
         return {"success": True, "message": "Datenbank erfolgreich aktualisiert."}
     except Exception as e:
@@ -235,7 +245,6 @@ def get_cache_progress():
     return cache_state
 
 
-# Zwingend async, um im Main Event-Loop zu bleiben
 @app.post("/api/cache/start")
 async def start_cache(req: CacheRequest):
     global cache_task
@@ -246,7 +255,6 @@ async def start_cache(req: CacheRequest):
     return {"message": "Gestartet"}
 
 
-# Zwingend async für Event-Zugriff
 @app.post("/api/cache/stop")
 async def stop_cache():
     if cache_state["status"] == "running":
@@ -272,6 +280,30 @@ async def play_audio(request: PlayRequest):
     return {"success": True, "audio_url": downloaded_url, "source": "youtube"}
 
 
+@app.post("/api/solo/highscore")
+def save_highscore(hs: Highscore):
+    try:
+        with open(HIGHSCORE_FILE, mode='a', encoding='utf-8', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow([hs.name, hs.score])
+        return {"success": True}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/solo/highscores")
+def get_highscores():
+    if not os.path.exists(HIGHSCORE_FILE):
+        return []
+    scores = []
+    with open(HIGHSCORE_FILE, mode='r', encoding='utf-8') as f:
+        reader = csv.reader(f)
+        for row in reader:
+            if len(row) == 2:
+                scores.append({"name": row[0], "score": int(row[1])})
+    return sorted(scores, key=lambda x: x["score"], reverse=True)[:10]
+
+
 app.mount("/audio", StaticFiles(directory=AUDIO_CACHE_DIR), name="audio")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -284,3 +316,8 @@ def serve_index():
 @app.get("/settings")
 def serve_settings():
     return FileResponse("templates/settings.html")
+
+
+@app.get("/solo")
+def serve_solo():
+    return FileResponse("templates/solo.html")
