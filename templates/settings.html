@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Angelo - Settings</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0b0b0e;
+            --bg-card: #13131a;
+            --border-color: #22222f;
+            --text-main: #f8f9fa;
+            --text-muted: #a4a4b5;
+            --accent-gold: #ffb142;
+            --accent-success: #10ac84;
+            --accent-error: #ee5253;
+            --accent-info: #0abde3;
+        }
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .btn-custom { width: 100%; margin-bottom: 10px; font-weight: 600; border-radius: 8px; padding: 12px; }
+        .btn-update { background-color: var(--accent-info); color: white; border: none; }
+        .btn-renew { background-color: var(--accent-gold); color: #000; border: none; }
+        .btn-stop { background-color: var(--accent-error); color: white; border: none; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Progress Bar */
+        .progress { height: 25px; background-color: var(--border-color); border-radius: 12px; display: none; margin-top: 15px; }
+        .progress-bar { background-color: var(--accent-success); transition: width 0.3s ease; line-height: 25px; font-weight: bold; }
+
+        /* Stats Output */
+        #statsOutput { background: #000; padding: 15px; border-radius: 8px; font-size: 0.9rem; color: var(--accent-success); max-height: 300px; overflow-y: auto; white-space: pre-wrap; font-family: monospace; display: none;}
+        .stat-missing { color: var(--accent-error); font-size: 0.8rem; margin-left: 15px;}
+
+        /* Editor Styles */
+        .editor-container { display: none; margin-top: 20px; }
+        .table-dark-custom { background-color: transparent; color: var(--text-main); }
+        .table-dark-custom th { border-bottom: 2px solid var(--border-color); color: var(--text-muted); }
+        .table-dark-custom td { border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        .form-control-dark {
+            background-color: #000;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 10px;
+            width: 100%;
+        }
+        .form-control-dark:focus { outline: none; border-color: var(--accent-info); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Angelo Settings</h2>
+        <a href="/" class="btn btn-outline-light btn-sm">Zurück zum Scanner</a>
+    </div>
+
+    <div class="card">
+        <h4>Datenbank Statistik</h4>
+        <button id="btnStats" class="btn btn-outline-light btn-custom mt-2">Bestand prüfen</button>
+        <div id="statsOutput" class="mt-3"></div>
+    </div>
+
+    <div class="card">
+        <h4>Cache Steuerung</h4>
+        <p class="text-muted small">
+            <strong>Aktualisieren:</strong> Lädt nur fehlende Songs (schnell).<br>
+            <strong>Erneuern:</strong> Überschreibt alle vorhandenen Dateien neu (dauert sehr lange!).
+        </p>
+
+        <button id="btnUpdate" class="btn btn-update btn-custom">Cache Aktualisieren (nur Fehlende)</button>
+        <button id="btnRenew" class="btn btn-renew btn-custom">Cache Erneuern (Alles überschreiben)</button>
+        <button id="btnStop" class="btn btn-stop btn-custom" disabled>Vorgang Stoppen</button>
+
+        <div id="statusText" class="mt-3 text-center fw-bold"></div>
+
+        <div id="progressContainer" class="progress">
+            <div id="progressBar" class="progress-bar" role="progressbar" style="width: 0%">0%</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="d-flex justify-content-between align-items-center">
+            <h4>Datenbank Editor</h4>
+            <button id="btnLoadEditor" class="btn btn-outline-light btn-sm">Editor laden</button>
+        </div>
+
+        <div id="editorContainer" class="editor-container">
+            <div class="d-flex mb-3 gap-3">
+                <select id="editionFilter" class="form-control-dark w-50">
+                    <option value="all">Alle Editionen</option>
+                </select>
+                <button id="btnAddRow" class="btn btn-success btn-sm w-50">Neue Zeile (+)</button>
+            </div>
+
+            <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                <table class="table table-dark-custom w-100">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%">Code</th>
+                            <th style="width: 30%">Edition</th>
+                            <th style="width: 40%">YouTube ID/Link</th>
+                            <th style="width: 10%">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="editorTbody">
+                        </tbody>
+                </table>
+            </div>
+
+            <button id="btnSaveEditor" class="btn btn-update btn-custom mt-3">Änderungen speichern (Atomic Write)</button>
+            <div id="editorStatus" class="mt-2 text-center small"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Stats & Cache Logic ---
+    const btnStats = document.getElementById('btnStats');
+    const statsOutput = document.getElementById('statsOutput');
+    const btnUpdate = document.getElementById('btnUpdate');
+    const btnRenew = document.getElementById('btnRenew');
+    const btnStop = document.getElementById('btnStop');
+    const statusText = document.getElementById('statusText');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressBar = document.getElementById('progressBar');
+
+    let pollInterval = null;
+
+    btnStats.addEventListener('click', async () => {
+        btnStats.disabled = true;
+        btnStats.innerText = "Prüfe...";
+        try {
+            const res = await fetch('/api/cache/stats');
+            const data = await res.json();
+
+            if (data.error) {
+                statsOutput.innerText = data.error;
+            } else {
+                let out = "";
+                for (const [edition, stat] of Object.entries(data)) {
+                    out += `[${edition}] -> ${stat.cached} / ${stat.total} gecacht.\n`;
+                    if (stat.missing.length > 0) {
+                        out += `   <span class="stat-missing">Fehlend: ${stat.missing.join(', ')}</span>\n`;
+                    }
+                }
+                statsOutput.innerHTML = out;
+            }
+            statsOutput.style.display = "block";
+        } catch (e) {
+            statsOutput.innerText = "Fehler beim Abruf.";
+            statsOutput.style.display = "block";
+        }
+        btnStats.disabled = false;
+        btnStats.innerText = "Bestand prüfen";
+    });
+
+    async function startCache(force) {
+        await fetch('/api/cache/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({force_overwrite: force})
+        });
+        startPolling();
+    }
+
+    btnUpdate.addEventListener('click', () => startCache(false));
+    btnRenew.addEventListener('click', () => startCache(true));
+
+    btnStop.addEventListener('click', async () => {
+        btnStop.disabled = true;
+        await fetch('/api/cache/stop', { method: 'POST' });
+        statusText.innerText = "Stopp-Signal gesendet... Warte auf Abbruch.";
+    });
+
+    function updateUI(state) {
+        if (state.status === 'running') {
+            btnUpdate.disabled = true;
+            btnRenew.disabled = true;
+            btnStop.disabled = false;
+            progressContainer.style.display = "flex";
+
+            const pct = state.total > 0 ? Math.round((state.current / state.total) * 100) : 0;
+            progressBar.style.width = pct + '%';
+            progressBar.innerText = pct + '%';
+            statusText.innerHTML = `Modus: ${state.mode}<br>Bearbeite: ${state.song} (${state.current}/${state.total})`;
+        } else {
+            btnUpdate.disabled = false;
+            btnRenew.disabled = false;
+            btnStop.disabled = true;
+
+            if (state.status === 'idle') {
+                statusText.innerText = "Warte auf Eingabe.";
+                progressContainer.style.display = "none";
+            } else if (state.status === 'stopped') {
+                statusText.innerText = `Abgebrochen bei ${state.current}/${state.total}.`;
+                stopPolling();
+            } else if (state.status === 'finished') {
+                statusText.innerText = "Vorgang erfolgreich abgeschlossen!";
+                progressBar.style.width = '100%';
+                progressBar.innerText = '100%';
+                stopPolling();
+            }
+        }
+    }
+
+    function startPolling() {
+        if (!pollInterval) {
+            pollInterval = setInterval(async () => {
+                const res = await fetch('/api/cache/progress');
+                const state = await res.json();
+                updateUI(state);
+            }, 1000);
+        }
+    }
+
+    function stopPolling() {
+        if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+        }
+    }
+
+    startPolling();
+
+    // --- Editor Logic ---
+    const btnLoadEditor = document.getElementById('btnLoadEditor');
+    const editorContainer = document.getElementById('editorContainer');
+    const editionFilter = document.getElementById('editionFilter');
+    const editorTbody = document.getElementById('editorTbody');
+    const btnAddRow = document.getElementById('btnAddRow');
+    const btnSaveEditor = document.getElementById('btnSaveEditor');
+    const editorStatus = document.getElementById('editorStatus');
+
+    let songsData = [];
+
+    btnLoadEditor.addEventListener('click', async () => {
+        btnLoadEditor.innerText = "Lade...";
+        btnLoadEditor.disabled = true;
+        try {
+            const res = await fetch('/api/songs');
+            songsData = await res.json();
+
+            // Populate filter dropdown
+            const editions = [...new Set(songsData.map(s => s.edition))].filter(Boolean).sort();
+            editionFilter.innerHTML = '<option value="all">Alle Editionen</option>';
+            editions.forEach(ed => {
+                editionFilter.innerHTML += `<option value="${ed}">${ed}</option>`;
+            });
+
+            renderEditor();
+            editorContainer.style.display = "block";
+            btnLoadEditor.style.display = "none";
+        } catch (e) {
+            alert("Fehler beim Laden der Datenbank.");
+            btnLoadEditor.disabled = false;
+            btnLoadEditor.innerText = "Editor laden";
+        }
+    });
+
+    editionFilter.addEventListener('change', renderEditor);
+
+    function renderEditor() {
+        editorTbody.innerHTML = '';
+        const filter = editionFilter.value;
+
+        songsData.forEach((song, index) => {
+            if (filter !== 'all' && song.edition !== filter) return;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text" class="form-control-dark" value="${song.code || ''}" data-index="${index}" data-field="code"></td>
+                <td><input type="text" class="form-control-dark" value="${song.edition || ''}" data-index="${index}" data-field="edition"></td>
+                <td><input type="text" class="form-control-dark" value="${song.YouTube || ''}" data-index="${index}" data-field="YouTube"></td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteRow(${index})">X</button></td>
+            `;
+            editorTbody.appendChild(tr);
+        });
+    }
+
+    // Event Delegation für Inputs (Memory-efficient O(1) Updates)
+    editorTbody.addEventListener('input', (e) => {
+        if (e.target.tagName === 'INPUT') {
+            const index = e.target.getAttribute('data-index');
+            const field = e.target.getAttribute('data-field');
+            songsData[index][field] = e.target.value;
+        }
+    });
+
+    window.deleteRow = function(index) {
+        if(confirm('Zeile wirklich entfernen?')) {
+            songsData.splice(index, 1);
+            renderEditor();
+        }
+    };
+
+    btnAddRow.addEventListener('click', () => {
+        const currentEdition = editionFilter.value === 'all' ? 'Neu' : editionFilter.value;
+        songsData.push({ code: '', edition: currentEdition, YouTube: '' });
+        renderEditor();
+        // Scroll to bottom
+        editorTbody.parentElement.scrollTop = editorTbody.parentElement.scrollHeight;
+    });
+
+    btnSaveEditor.addEventListener('click', async () => {
+        btnSaveEditor.disabled = true;
+        btnSaveEditor.innerText = "Speichere...";
+        editorStatus.innerText = "";
+        editorStatus.style.color = "var(--text-muted)";
+
+        // Cleanup empty rows
+        const cleanedData = songsData.filter(s => s.code.trim() !== '' || s.YouTube.trim() !== '');
+
+        try {
+            const res = await fetch('/api/songs/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ songs: cleanedData })
+            });
+
+            if (!res.ok) throw new Error("Fehler beim Speichern");
+
+            editorStatus.innerText = "Erfolgreich gespeichert.";
+            editorStatus.style.color = "var(--accent-success)";
+            songsData = cleanedData;
+            renderEditor();
+        } catch (e) {
+            editorStatus.innerText = "Server-Fehler beim Speichern.";
+            editorStatus.style.color = "var(--accent-error)";
+        }
+
+        btnSaveEditor.disabled = false;
+        btnSaveEditor.innerText = "Änderungen speichern (Atomic Write)";
+        setTimeout(() => { editorStatus.innerText = ""; }, 3000);
+    });
+
+</script>
+</body>
+</html>
